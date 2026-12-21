@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @db.VarChar(120)
+  email        String         @unique @db.VarChar(255)
+  passwordHash String         @map("password_hash")
+  role         String         @default("user") @db.VarChar(20)
+  jobTitle     String         @default("") @map("job_title") @db.VarChar(120)
+  isGuest      Boolean        @default(false) @map("is_guest")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  companies     Company[]
+  videoProjects VideoProject[]
+
+  @@index([email], map: "idx_users_email")
+  @@map("users")
+}
+
+model Company {
+  id          String         @id @default(uuid()) @db.Uuid
+  ownerId     String         @map("owner_id") @db.Uuid
+  name        String         @db.VarChar(140)
+  description String         @default("")
+  industry    String         @db.VarChar(100)
+  website     String         @default("") @db.VarChar(240)
+  tagline     String         @default("") @db.VarChar(160)
+  logoUrl     String         @default("") @map("logo_url")
+  branding    Json           @default("{\"primaryColor\":\"#1E40AF\",\"secondaryColor\":\"#0F172A\",\"font\":\"Modern Sans\",\"logoPosition\":\"top-left\"}") @db.JsonB
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  videoProjects VideoProject[]
+
+  @@index([ownerId], map: "idx_companies_owner_id")
+  @@map("companies")
+}
+
+model VideoProject {
+  id               String         @id @default(uuid()) @db.Uuid
+  ownerId          String         @map("owner_id") @db.Uuid
+  companyId        String?        @map("company_id") @db.Uuid
+  currentVersionId String?        @map("current_version_id") @db.Uuid
+  companyName      String         @map("company_name") @db.VarChar(140)
+  companyLogoUrl   String         @default("") @map("company_logo_url")
+  title            String         @db.VarChar(160)
+  category         String         @db.VarChar(60)
+  style            String         @db.VarChar(40)
+  branding         Json           @default("{\"primaryColor\":\"#1E40AF\",\"secondaryColor\":\"#0F172A\",\"font\":\"Modern Sans\",\"logoPosition\":\"top-left\"}") @db.JsonB
+  prompt           String
+  callToAction     String         @default("Learn more today") @map("call_to_action") @db.VarChar(120)
+  duration         Int
+  aspectRatio      String         @map("aspect_ratio") @db.VarChar(10)
+  musicMood        String         @default("Ambient Corporate") @map("music_mood") @db.VarChar(40)
+  voiceoverEnabled Boolean        @default(true) @map("voiceover_enabled")
+  voiceName        String         @default("Kore") @map("voice_name") @db.VarChar(40)
+  status           String         @default("queued") @db.VarChar(40)
+  progress         Int            @default(0)
+  progressStage    String         @default("Queued for rendering") @map("progress_stage")
+  voiceoverScript  String         @default("") @map("voiceover_script")
+  scenes           Json           @default("[]") @db.JsonB
+  outputUrl        String         @default("") @map("output_url")
+  thumbnailUrl     String         @default("") @map("thumbnail_url")
+  voiceoverUrl     String         @default("") @map("voiceover_url")
+  renderSource     String         @default("studio_ffmpeg") @map("render_source") @db.VarChar(30)
+  fileSizeBytes    BigInt         @default(0) @map("file_size_bytes")
+  errorMessage     String         @default("") @map("error_message")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner        User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  company      Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  versions     VideoVersion[]
+  chatMessages ChatMessage[]
+
+  @@index([ownerId], map: "idx_video_projects_owner_id")
+  @@index([companyId], map: "idx_video_projects_company_id")
+  @@index([currentVersionId], map: "idx_video_projects_current_version_id")
+  @@map("video_projects")
+}
+
+model VideoVersion {
+  id                 String        @id @default(uuid()) @db.Uuid
+  projectId          String        @map("project_id") @db.Uuid
+  versionNumber      Int           @map("version_number")
+  videoUrl           String        @default("") @map("video_url")
+  thumbnailUrl       String        @default("") @map("thumbnail_url")
+  voiceoverUrl       String        @default("") @map("voiceover_url")
+  fileSizeBytes      BigInt        @default(0) @map("file_size_bytes")
+  renderSource       String        @default("studio_ffmpeg") @map("render_source") @db.VarChar(30)
+  specJson           Json          @map("spec_json") @db.JsonB
+  changeSummary      String        @default("") @map("change_summary")
+  createdByMessageId String?       @map("created_by_message_id") @db.Uuid
+  status             String        @default("queued") @db.VarChar(30)
+  progress           Int           @default(0)
+  progressStage      String        @default("Queued for rendering") @map("progress_stage")
+  errorMessage       String        @default("") @map("error_message")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project  VideoProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@unique([projectId, versionNumber], map: "uq_video_versions_project_number")
+  @@index([projectId], map: "idx_video_versions_project_id")
+  @@index([status], map: "idx_video_versions_status")
+  @@map("video_versions")
+}
+
+model ChatMessage {
+  id        String        @id @default(uuid()) @db.Uuid
+  projectId String        @map("project_id") @db.Uuid
+  role      String        @db.VarChar(20)
+  content   String
+  versionId String?       @map("version_id") @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project VideoProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version VideoVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt], map: "idx_chat_messages_project_created_at")
+  @@index([versionId], map: "idx_chat_messages_version_id")
+  @@map("chat_messages")
+}

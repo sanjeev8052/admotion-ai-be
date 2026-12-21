@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+renders/
+uploads/
+*.log
+.env*
+!.env.example
+.DS_Store
