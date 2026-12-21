@@ -36,7 +36,9 @@ interface PixabayImageHit {
   imageHeight?: number;
 }
 
-export const FALLBACK_IMAGES_DIR = path.resolve(process.cwd(), 'assets', 'images');
+export const FALLBACK_IMAGES_DIR = process.env.FALLBACK_IMAGES_DIR?.trim()
+  ? path.resolve(process.env.FALLBACK_IMAGES_DIR.trim())
+  : path.resolve(process.cwd(), 'assets', 'images');
 
 const ALLOWED_MEDIA_HOSTS = new Set([
   'cdn.pixabay.com',

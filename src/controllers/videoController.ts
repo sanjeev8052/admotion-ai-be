@@ -21,7 +21,9 @@ import { fetchSceneMediaAssets, getPublicAssetUrlForLocalPath } from '../service
 import { renderVideoWithFfmpeg } from '../services/ffmpegService.js';
 import { LOGOS_DIR } from './companyController.js';
 
-export const RENDERS_DIR = path.resolve(process.cwd(), 'renders');
+export const RENDERS_DIR = process.env.RENDERS_DIR?.trim()
+  ? path.resolve(process.env.RENDERS_DIR.trim())
+  : path.resolve(process.cwd(), 'renders');
 
 const ALLOWED_CATEGORIES: VideoCategory[] = [
   'Hiring advertisement',

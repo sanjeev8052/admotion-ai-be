@@ -6,7 +6,9 @@ import { CompanyRepo } from '../services/storage.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import type { BrandFont, IBrandingConfig, LogoPosition } from '../types/models.js';
 
-export const LOGOS_DIR = path.resolve(process.cwd(), 'uploads', 'logos');
+export const LOGOS_DIR = process.env.UPLOADS_LOGOS_DIR?.trim()
+  ? path.resolve(process.env.UPLOADS_LOGOS_DIR.trim())
+  : path.resolve(process.cwd(), 'uploads', 'logos');
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const ALLOWED_FONTS: BrandFont[] = ['Modern Sans', 'Editorial Serif', 'Condensed Display', 'Technical Mono'];

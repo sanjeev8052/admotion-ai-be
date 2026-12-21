@@ -18,11 +18,15 @@ const isProduction = process.env.NODE_ENV === 'production';
 function getAllowedOrigins(): string[] {
   const configured = process.env.CLIENT_ORIGIN?.trim();
   if (!configured) {
+    if (isProduction) {
+      console.warn('[CORS] CLIENT_ORIGIN is not set in production. Set it to your deployed frontend URL.');
+      return [];
+    }
     return ['http://localhost:5173', 'http://127.0.0.1:5173'];
   }
   return configured
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 }
 
@@ -30,6 +34,7 @@ async function bootstrap(): Promise<void> {
   await connectDatabase();
 
   const app = express();
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
   const allowedOrigins = getAllowedOrigins();
@@ -116,10 +121,11 @@ async function bootstrap(): Promise<void> {
     }
   );
 
-  // Optional: serve built frontend when deployed together
+  // Optional: serve built frontend when FRONTEND_DIST_DIR is configured
   if (isProduction) {
-    const feDist = path.resolve(process.cwd(), '..', 'admotion-ai-fe', 'dist');
-    if (fs.existsSync(feDist)) {
+    const feDistEnv = process.env.FRONTEND_DIST_DIR?.trim();
+    const feDist = feDistEnv ? path.resolve(feDistEnv) : '';
+    if (feDist && fs.existsSync(feDist)) {
       app.use(express.static(feDist));
       app.get('*', (_req, res) => {
         res.sendFile(path.join(feDist, 'index.html'));

@@ -217,23 +217,32 @@ function shouldUseSecureCookie(req: Request): boolean {
   return Boolean(req.secure);
 }
 
+function getCookieOptions(req: Request): {
+  httpOnly: true;
+  sameSite: 'none' | 'lax';
+  secure: boolean;
+  path: '/';
+} {
+  const secure = shouldUseSecureCookie(req);
+  // Cross-site deployments (e.g. Vercel -> Render) require SameSite=None; Secure
+  const sameSite: 'none' | 'lax' = secure ? 'none' : 'lax';
+  return {
+    httpOnly: true,
+    sameSite,
+    secure,
+    path: '/',
+  };
+}
+
 export function setAuthCookie(req: Request, res: Response, token: string): void {
   res.cookie(AUTH_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: shouldUseSecureCookie(req),
-    path: '/',
+    ...getCookieOptions(req),
     maxAge: AUTH_COOKIE_MAX_AGE_MS,
   });
 }
 
 export function clearAuthCookie(req: Request, res: Response): void {
-  res.clearCookie(AUTH_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: shouldUseSecureCookie(req),
-    path: '/',
-  });
+  res.clearCookie(AUTH_COOKIE_NAME, getCookieOptions(req));
 }
 
 export async function requireAuth(
