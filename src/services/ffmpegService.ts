@@ -482,14 +482,18 @@ function runFfmpeg(args: string[]): Promise<void> {
         const lines = stderr
           .split(/\r?\n/)
           .map((l) => l.trim())
-          .filter(Boolean);
+          .filter(
+            (l) =>
+              l.length > 0 &&
+              !/^(ffmpeg version|built with|configuration:|lib(av|sw|postproc))/i.test(l)
+          );
         const diagnostic = lines.filter((l) =>
-          /error|invalid|fontconfig|no such|cannot|unable|failed|missing|not found/i.test(l)
+          /(\[.*\]|error|invalid|fontconfig|no such|cannot|unable|failed|missing|not found|unknown|expected|trailing)/i.test(l)
         );
-        const summary = (diagnostic.length > 0 ? diagnostic.slice(-5) : lines.slice(-6))
+        const summary = (diagnostic.length > 0 ? diagnostic.slice(-4) : lines.slice(-4))
           .join(' | ')
           .slice(0, 600);
-        console.error(`[FFmpeg] Exited with code ${code}:\n${lines.slice(-20).join('\n')}`);
+        console.error(`[FFmpeg] Exited with code ${code}:\n${lines.slice(-25).join('\n')}`);
         reject(new Error(`FFmpeg exited with code ${code}: ${summary}`));
       }
     });
