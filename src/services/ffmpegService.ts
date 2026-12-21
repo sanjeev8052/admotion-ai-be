@@ -33,15 +33,26 @@ function resolveFfmpegBinary(): string {
   return 'ffmpeg';
 }
 
+const BUNDLED_FONTS_DIR = process.env.FONTS_DIR?.trim()
+  ? path.resolve(process.env.FONTS_DIR.trim())
+  : path.resolve(process.cwd(), 'assets', 'fonts');
+
+const BUNDLED_REGULAR = path.join(BUNDLED_FONTS_DIR, 'Poppins-Regular.ttf');
+const BUNDLED_BOLD = path.join(BUNDLED_FONTS_DIR, 'Poppins-Bold.ttf');
+
 const FONT_CANDIDATES: Record<BrandFont, { regular: string[]; bold: string[] }> = {
   'Modern Sans': {
     regular: [
+      BUNDLED_REGULAR,
       '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
       'C:/Windows/Fonts/segoeui.ttf',
       'C:/Windows/Fonts/arial.ttf',
     ],
     bold: [
+      BUNDLED_BOLD,
       '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
       'C:/Windows/Fonts/segoeuib.ttf',
       'C:/Windows/Fonts/arialbd.ttf',
     ],
@@ -51,20 +62,24 @@ const FONT_CANDIDATES: Record<BrandFont, { regular: string[]; bold: string[] }> 
       '/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf',
       'C:/Windows/Fonts/georgia.ttf',
       'C:/Windows/Fonts/times.ttf',
+      BUNDLED_REGULAR,
     ],
     bold: [
       '/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf',
       'C:/Windows/Fonts/georgiab.ttf',
       'C:/Windows/Fonts/timesbd.ttf',
+      BUNDLED_BOLD,
     ],
   },
   'Condensed Display': {
     regular: [
       '/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf',
+      BUNDLED_REGULAR,
       'C:/Windows/Fonts/arial.ttf',
     ],
     bold: [
       '/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf',
+      BUNDLED_BOLD,
       'C:/Windows/Fonts/arialbd.ttf',
     ],
   },
@@ -73,11 +88,13 @@ const FONT_CANDIDATES: Record<BrandFont, { regular: string[]; bold: string[] }> 
       '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
       'C:/Windows/Fonts/consola.ttf',
       'C:/Windows/Fonts/cour.ttf',
+      BUNDLED_REGULAR,
     ],
     bold: [
       '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
       'C:/Windows/Fonts/consolab.ttf',
       'C:/Windows/Fonts/courbd.ttf',
+      BUNDLED_BOLD,
     ],
   },
 };
@@ -462,7 +479,18 @@ function runFfmpeg(args: string[]): Promise<void> {
       if (code === 0) {
         resolve();
       } else {
-        reject(new Error(`FFmpeg exited with code ${code}: ${stderr.slice(-600)}`));
+        const lines = stderr
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const diagnostic = lines.filter((l) =>
+          /error|invalid|fontconfig|no such|cannot|unable|failed|missing|not found/i.test(l)
+        );
+        const summary = (diagnostic.length > 0 ? diagnostic.slice(-5) : lines.slice(-6))
+          .join(' | ')
+          .slice(0, 600);
+        console.error(`[FFmpeg] Exited with code ${code}:\n${lines.slice(-20).join('\n')}`);
+        reject(new Error(`FFmpeg exited with code ${code}: ${summary}`));
       }
     });
   });
@@ -957,9 +985,13 @@ export async function renderVideoWithFfmpeg(input: RenderVideoInput): Promise<{ 
 
   const fonts = FONT_CANDIDATES[input.font] || FONT_CANDIDATES['Modern Sans'];
   const boldFont =
-    resolveFontFile(fonts.bold) || resolveFontFile(FONT_CANDIDATES['Modern Sans'].bold);
+    resolveFontFile(fonts.bold) ||
+    resolveFontFile(FONT_CANDIDATES['Modern Sans'].bold) ||
+    resolveFontFile([BUNDLED_BOLD, BUNDLED_REGULAR]);
   const regFont =
-    resolveFontFile(fonts.regular) || resolveFontFile(FONT_CANDIDATES['Modern Sans'].regular);
+    resolveFontFile(fonts.regular) ||
+    resolveFontFile(FONT_CANDIDATES['Modern Sans'].regular) ||
+    resolveFontFile([BUNDLED_REGULAR, BUNDLED_BOLD]);
   const boldFontOpt = boldFont ? `fontfile='${escapeFfmpegFilterPath(boldFont)}':` : '';
   const regFontOpt = regFont ? `fontfile='${escapeFfmpegFilterPath(regFont)}':` : '';
 
